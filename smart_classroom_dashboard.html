@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Classroom Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1"></script>
+<style>
+:root{
+  --bg:#EAEEF2; --surface:#FFFFFF; --surface-2:#F5F8FA; --inset:#EEF3F6;
+  --ink:#15202E; --ink-2:#566476; --ink-3:#8A98A8; --line:#E0E7ED;
+  --ok:#0E9F6E; --ok-bg:#E6F6EF; --warm:#DD8312; --warm-bg:#FBF0DD;
+  --cool:#2C6FE0; --cool-bg:#E6EFFC; --alert:#D8443C; --alert-bg:#FBE9E8;
+  --temp:#E0620C; --humid:#1E94C0; --light:#C39406; --focus:#6A5AD0; --motion:#0E9F6E;
+  --radius:14px; --radius-sm:10px; --gap:16px;
+  --font-display:"Space Grotesk","Noto Sans JP",sans-serif;
+  --font-body:"Noto Sans JP","Inter",system-ui,sans-serif;
+  --font-mono:"JetBrains Mono","Noto Sans JP",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html:lang(ja){--font-display:"Noto Sans JP",sans-serif}
+body{font-family:var(--font-body);background:var(--bg);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased;padding:18px}
+.wrap{max-width:1340px;margin:0 auto;display:flex;flex-direction:column;gap:var(--gap)}
+
+/* Topbar */
+.topbar{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:13px;margin-right:auto}
+.logo{width:42px;height:42px;border-radius:11px;background:var(--ink);color:#fff;display:grid;place-items:center;flex-shrink:0}
+.logo svg{width:22px;height:22px}
+.brand h1{font-family:var(--font-display);font-size:18px;font-weight:600;letter-spacing:-.01em;line-height:1.15}
+.brand p{font-size:12.5px;color:var(--ink-3);font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.pill .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.pill.live{background:var(--ok-bg);color:#0a704e}
+.pill.demo{background:var(--warm-bg);color:#8a5208}
+.pill .dot.pulse{animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.occ{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
+.occ.on{background:var(--ok-bg);color:#0a704e}
+.occ.off{background:var(--inset);color:var(--ink-3)}
+.occ svg{width:15px;height:15px}
+.updated{font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lang{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface-2)}
+.lang button{border:0;background:transparent;font-family:var(--font-display);font-size:13px;font-weight:600;color:var(--ink-3);padding:7px 13px;cursor:pointer;transition:.15s}
+.lang button.active{background:var(--ink);color:#fff}
+.lang button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+
+/* Hero */
+.hero{display:grid;grid-template-columns:300px 1fr;gap:var(--gap)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius)}
+.section-label{font-family:var(--font-display);font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+.score-card{padding:22px;display:flex;flex-direction:column;gap:14px}
+.score-ring-wrap{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:4px}
+.ring{position:relative;width:170px;height:170px}
+.ring svg{transform:rotate(-90deg)}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring-center .num{font-family:var(--font-mono);font-size:46px;font-weight:700;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ring-center .unit{font-size:13px;color:var(--ink-3);font-weight:500;margin-top:3px}
+.score-verdict{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-display);font-size:15px;font-weight:600;padding:7px 15px;border-radius:999px}
+.score-foot{font-size:12.5px;color:var(--ink-2);text-align:center;line-height:1.5}
+
+/* Band tracks */
+.bands-card{padding:20px 22px;display:flex;flex-direction:column}
+.bands-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.legend-opt{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-2);font-weight:500}
+.legend-swatch{width:22px;height:9px;border-radius:3px;background:var(--ok);opacity:.28}
+.band{display:flex;flex-direction:column;gap:9px;padding:15px 0;border-top:1px solid var(--line)}
+.band:first-of-type{border-top:0;padding-top:2px}
+.band-top{display:flex;align-items:baseline;gap:10px}
+.band-ico{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex-shrink:0;align-self:center}
+.band-ico svg{width:17px;height:17px}
+.band-name{font-weight:600;font-size:14.5px}
+.band-status{margin-left:auto;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.band-val{font-family:var(--font-mono);font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.band-val small{font-size:11.5px;color:var(--ink-3);font-weight:500;margin-left:1px}
+.track{position:relative;height:26px;background:var(--inset);border-radius:7px;overflow:hidden}
+.track-opt{position:absolute;top:0;bottom:0;background:var(--ok);opacity:.22;border-left:1.5px dashed rgba(14,159,110,.55);border-right:1.5px dashed rgba(14,159,110,.55)}
+.track-marker{position:absolute;top:-3px;bottom:-3px;width:3px;border-radius:2px;transform:translateX(-50%);transition:left .6s cubic-bezier(.4,0,.2,1)}
+.track-scale{display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink-3);font-variant-numeric:tabular-nums;font-family:var(--font-mono)}
+
+/* Controls */
+.controls{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap)}
+.ctrl{padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.ctrl-head{display:flex;align-items:center;gap:11px}
+.ctrl-ico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;flex-shrink:0}
+.ctrl-ico svg{width:20px;height:20px}
+.ctrl-title{font-family:var(--font-display);font-weight:600;font-size:15px}
+.ctrl-state{margin-left:auto;font-size:12.5px;font-weight:600;padding:5px 12px;border-radius:999px;white-space:nowrap}
+.ctrl-body{display:flex;align-items:center;gap:18px}
+.ctrl-read{display:flex;flex-direction:column;gap:2px}
+.ctrl-read .k{font-size:11.5px;color:var(--ink-3);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.ctrl-read .v{font-family:var(--font-mono);font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.ctrl-read .v small{font-size:12px;color:var(--ink-3);font-weight:500}
+.ctrl-arrow{color:var(--ink-3);display:flex;align-items:center}
+.ctrl-arrow svg{width:20px;height:20px}
+.ctrl-bar-wrap{margin-top:auto}
+.ctrl-bar-label{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-2);font-weight:500;margin-bottom:6px}
+.ctrl-bar-label b{font-family:var(--font-mono);font-weight:700;color:var(--ink)}
+.ctrl-bar{height:8px;background:var(--inset);border-radius:5px;overflow:hidden}
+.ctrl-bar-fill{height:100%;border-radius:5px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+
+/* Charts */
+.charts{display:grid;grid-template-columns:1.4fr 1fr;gap:var(--gap)}
+.chart-card{padding:18px 20px;display:flex;flex-direction:column}
+.chart-card.wide{grid-column:1/-1}
+.chart-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.chart-title{font-family:var(--font-display);font-weight:600;font-size:14.5px}
+.chart-box{position:relative;height:230px}
+.chart-legend{display:flex;gap:16px;margin-left:auto;font-size:12px;font-weight:500;color:var(--ink-2)}
+.chart-legend span{display:inline-flex;align-items:center;gap:6px}
+.chart-legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+
+/* AI panel + table */
+.lower{display:grid;grid-template-columns:1fr 1.25fr;gap:var(--gap)}
+.ai-card{padding:20px 22px;display:flex;flex-direction:column;gap:16px}
+.ai-head{display:flex;align-items:center;gap:12px}
+.ai-ico{width:40px;height:40px;border-radius:11px;background:var(--focus);color:#fff;display:grid;place-items:center;flex-shrink:0}
+.ai-ico svg{width:21px;height:21px}
+.ai-head h3{font-family:var(--font-display);font-size:16px;font-weight:600}
+.ai-head p{font-size:12px;color:var(--ink-3);font-weight:500}
+.ai-model{margin-left:auto;font-family:var(--font-mono);font-size:11px;font-weight:500;color:var(--ink-2);background:var(--inset);padding:5px 10px;border-radius:7px;white-space:nowrap}
+.ai-block .lbl{font-family:var(--font-display);font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);margin-bottom:8px}
+.ai-summary{font-size:14px;color:var(--ink);line-height:1.65;background:var(--surface-2);border:1px solid var(--line);border-left:3px solid var(--focus);border-radius:0 var(--radius-sm) var(--radius-sm) 0;padding:13px 15px}
+.ai-actions{list-style:none;display:flex;flex-direction:column;gap:9px}
+.ai-actions li{display:flex;gap:11px;align-items:flex-start;font-size:13.5px;line-height:1.5}
+.ai-actions .tick{width:21px;height:21px;border-radius:6px;background:var(--ok-bg);color:var(--ok);display:grid;place-items:center;flex-shrink:0;margin-top:1px}
+.ai-actions .tick svg{width:13px;height:13px}
+.table-card{padding:18px 20px;display:flex;flex-direction:column;overflow:hidden}
+.table-scroll{overflow-x:auto;margin:0 -20px;padding:0 20px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{text-align:left;padding:9px 10px;border-bottom:1.5px solid var(--line);font-family:var(--font-display);font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-3);white-space:nowrap}
+thead th:not(:first-child){text-align:right}
+tbody td{padding:9px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody td:not(:first-child){text-align:right;font-family:var(--font-mono);font-weight:500}
+tbody td:first-child{color:var(--ink-2);font-family:var(--font-mono)}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:first-child{background:var(--surface-2)}
+.tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:600;font-family:var(--font-body)}
+.tag.on{background:var(--ok-bg);color:#0a704e}
+.tag.off{background:var(--inset);color:var(--ink-3)}
+
+/* Footer */
+.footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:4px 6px 8px;font-size:12.5px;color:var(--ink-3)}
+.footer .src{display:inline-flex;align-items:center;gap:7px;font-weight:600;color:var(--ink-2)}
+.footer .src svg{width:15px;height:15px;color:#E098B7}
+.footer .note{margin-left:auto;font-weight:500}
+
+@media(max-width:980px){
+  .hero{grid-template-columns:1fr}
+  .controls{grid-template-columns:1fr}
+  .charts{grid-template-columns:1fr}
+  .lower{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v0M9 12v0M9 15v0"/></svg>
+      </div>
+      <div>
+        <h1 data-i="appTitle">Smart Classroom</h1>
+        <p data-i="appSubtitle">Environment & focus control</p>
+      </div>
+    </div>
+    <div class="occ" id="occBadge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+      <span id="occText">Room occupied</span>
+    </div>
+    <div class="pill demo" id="connPill"><span class="dot pulse" style="background:#DD8312"></span><span id="connText">Demo data</span></div>
+    <div class="updated"><span data-i="lastUpdated">Updated</span> <span id="updTime">--:--:--</span></div>
+    <div class="lang" role="group" aria-label="Language">
+      <button id="langEn" class="active" onclick="setLang('en')">EN</button>
+      <button id="langJa" onclick="setLang('ja')">日本語</button>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="card score-card">
+      <span class="section-label" data-i="focusReadiness">Focus readiness</span>
+      <div class="score-ring-wrap">
+        <div class="ring">
+          <svg width="170" height="170" viewBox="0 0 170 170">
+            <circle cx="85" cy="85" r="72" fill="none" stroke="var(--inset)" stroke-width="15"/>
+            <circle id="scoreArc" cx="85" cy="85" r="72" fill="none" stroke="var(--focus)" stroke-width="15" stroke-linecap="round" stroke-dasharray="452" stroke-dashoffset="452" style="transition:stroke-dashoffset .8s cubic-bezier(.4,0,.2,1),stroke .4s"/>
+          </svg>
+          <div class="ring-center">
+            <span class="num" id="scoreNum">0</span>
+            <span class="unit" data-i="ofTarget">of optimal</span>
+          </div>
+        </div>
+        <span class="score-verdict" id="scoreVerdict">—</span>
+      </div>
+      <p class="score-foot" id="scoreFoot"></p>
+    </div>
+
+    <div class="card bands-card">
+      <div class="bands-head">
+        <span class="section-label" data-i="envConditions">Environment vs. focus targets</span>
+        <span class="legend-opt"><span class="legend-swatch"></span><span data-i="optimalZone">Optimal</span></span>
+      </div>
+      <div id="bands"></div>
+    </div>
+  </section>
+
+  <!-- Controls -->
+  <section>
+    <div style="display:flex;align-items:center;margin:2px 6px 12px"><span class="section-label" data-i="controlsTitle">Active controls</span></div>
+    <div class="controls" id="controls"></div>
+  </section>
+
+  <!-- Charts -->
+  <section class="charts">
+    <div class="card chart-card">
+      <div class="chart-head">
+        <span class="chart-title" data-i="tempHumidTrend">Temperature & humidity</span>
+        <div class="chart-legend">
+          <span><i style="background:var(--temp)"></i><span data-i="temperature">Temperature</span></span>
+          <span><i style="background:var(--humid)"></i><span data-i="humidity">Humidity</span></span>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="thChart"></canvas></div>
+    </div>
+    <div class="card chart-card">
+      <div class="chart-head"><span class="chart-title" data-i="lightTrend">Light level</span></div>
+      <div class="chart-box"><canvas id="lightChart"></canvas></div>
+    </div>
+    <div class="card chart-card wide">
+      <div class="chart-head"><span class="chart-title" data-i="focusTrend">Focus score</span></div>
+      <div class="chart-box" style="height:170px"><canvas id="focusChart"></canvas></div>
+    </div>
+  </section>
+
+  <!-- AI + Table -->
+  <section class="lower">
+    <div class="card ai-card">
+      <div class="ai-head">
+        <div class="ai-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 1 3 3v1a3 3 0 0 1 3 3 3 3 0 0 1 0 6 3 3 0 0 1-3 3v1a3 3 0 0 1-6 0v-1a3 3 0 0 1-3-3 3 3 0 0 1 0-6 3 3 0 0 1 3-3V5a3 3 0 0 1 3-3z"/><path d="M12 8v0M9 12h6M12 12v4"/></svg></div>
+        <div>
+          <h3 data-i="aiTitle">AI control & insight</h3>
+          <p data-i="aiSubtitle">Rule fallback, AI-ready</p>
+        </div>
+        <span class="ai-model" id="aiModel">gemini-3.1-flash-lite</span>
+      </div>
+      <div class="ai-block">
+        <div class="lbl" data-i="aiSummaryTitle">Assessment</div>
+        <div class="ai-summary" id="aiSummary"></div>
+      </div>
+      <div class="ai-block">
+        <div class="lbl" data-i="aiActionsTitle">Actions taken</div>
+        <ul class="ai-actions" id="aiActions"></ul>
+      </div>
+    </div>
+
+    <div class="card table-card">
+      <div style="display:flex;align-items:center;margin-bottom:14px"><span class="chart-title" data-i="logTitle">Recent readings</span></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr>
+            <th data-i="colTime">Time</th>
+            <th data-i="colTemp">Temp</th>
+            <th data-i="colHumid">Humidity</th>
+            <th data-i="colLight">Light</th>
+            <th data-i="colOcc">Occupancy</th>
+            <th data-i="colFocus">Focus</th>
+          </tr></thead>
+          <tbody id="logBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span class="src"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-1 4-4 5-7 6 3 1 6 2 7 6 1-4 4-5 7-6-3-1-6-2-7-6z"/></svg><span data-i="sakura">Sakura Cloud</span></span>
+    <span id="demoNotice" data-i="demoNotice">Showing simulated data. Connect your Sakura Cloud endpoint to go live.</span>
+    <span class="note" data-i="footerNote">Smart Classroom monitoring</span>
+  </footer>
+</div>
+
+<script>
+/* ============================================================
+   CONFIG  —  set API_BASE to your Sakura Cloud server to go live.
+   Leave it as "" to run on built-in simulated data.
+   Expected endpoint:  GET  ${API_BASE}${API_STATE_PATH}   -> JSON.
+   Accepts either dashboard JSON or the Arduino POST shape:
+   {
+     "device":"uno-r4-001", "motion":true,
+     "temperature":24.2, "humidity":51.8,
+     "light":430, "light_raw":612, "led_brightness":103,
+     "ai":{"summary_en":"...", "summary_ja":"...", "actions_en":["..."], "actions_ja":["..."]}
+   }
+   ============================================================ */
+const CONFIG = {
+  API_BASE: "",                 // e.g. "https://your-app.example.sakura.ne.jp"
+  API_STATE_PATH: "/api/state",
+  REFRESH_MS: 6000,
+  AI_MODEL: "gemini-3.1-flash-lite",
+  lightRawToLux: { rawDark:900, rawBright:120, luxDark:80, luxBright:760 },
+  targets:  { temp:22,  humid:50,  light:450 },
+  band:     { temp:[21,23], humid:[40,60], light:[300,500] },   // optimal-for-focus
+  display:  { temp:[16,30], humid:[20,80], light:[0,800] },     // gauge range
+  falloff:  { temp:5, humid:30, light:380 },                    // °C / % / lux to reach score 0
+  weight:   { temp:0.4, humid:0.3, light:0.3 }
+};
+
+/* ---------- i18n ---------- */
+const I18N = {
+  en:{
+    appTitle:"Smart Classroom", appSubtitle:"Environment & focus control",
+    lastUpdated:"Updated", focusReadiness:"Focus readiness", ofTarget:"of optimal",
+    envConditions:"Environment vs. focus targets", optimalZone:"Optimal",
+    controlsTitle:"Active controls", temperature:"Temperature", humidity:"Humidity",
+    light:"Light level", tempHumidTrend:"Temperature & humidity", lightTrend:"Light level",
+    focusTrend:"Focus score", aiTitle:"AI control & insight", aiSubtitle:"Rule fallback, AI-ready",
+    aiSummaryTitle:"Assessment", aiActionsTitle:"Actions taken", logTitle:"Recent readings",
+    colTime:"Time", colTemp:"Temp", colHumid:"Humidity", colLight:"Light", colOcc:"Occupancy", colFocus:"Focus",
+    sakura:"Sakura Cloud", footerNote:"Smart Classroom monitoring",
+    demoNotice:"Showing simulated data. Set API_BASE and API_STATE_PATH to your Sakura Cloud endpoint to go live.",
+    occOn:"Room occupied", occOff:"Room empty", connLive:"Live", connDemo:"Demo data",
+    acTitle:"Air conditioning", humidTitle:"Humidity control", lightTitle:"Lighting",
+    target:"Target", current:"Current", brightness:"Brightness output",
+    sExcellent:"Excellent", sGood:"Good", sFair:"Fair", sPoor:"Needs attention",
+    inRange:"In focus range", tooWarm:"Above target", tooCold:"Below target",
+    tooHumid:"Too humid", tooDry:"Too dry", tooBright:"Too bright", tooDim:"Too dim",
+    acCool:"Cooling", acHeat:"Heating", acIdle:"Idle", humOn:"Humidifying", humOff:"Dehumidifying", humIdle:"Idle",
+    ltUp:"Brightening", ltDown:"Dimming", ltHold:"Holding", standby:"Standby — room empty",
+    present:"Yes", absent:"No",
+    footEmpty:"Room is empty — controls in eco standby to save energy.",
+    footOcc:"Conditions are tuned for focused work."
+  },
+  ja:{
+    appTitle:"スマート教室", appSubtitle:"環境・集中度コントロール",
+    lastUpdated:"更新", focusReadiness:"集中しやすさ", ofTarget:"／100点",
+    envConditions:"環境と集中目標の比較", optimalZone:"最適範囲",
+    controlsTitle:"自動制御の状況", temperature:"温度", humidity:"湿度",
+    light:"明るさ", tempHumidTrend:"温度・湿度の推移", lightTrend:"明るさの推移",
+    focusTrend:"集中スコアの推移", aiTitle:"AI制御とインサイト", aiSubtitle:"ルール判定＋AI対応",
+    aiSummaryTitle:"状況判断", aiActionsTitle:"実行したアクション", logTitle:"計測ログ",
+    colTime:"時刻", colTemp:"温度", colHumid:"湿度", colLight:"明るさ", colOcc:"在室", colFocus:"集中",
+    sakura:"さくらのクラウド", footerNote:"スマート教室モニタリング",
+    demoNotice:"シミュレーションデータを表示中。API_BASE と API_STATE_PATH を設定すると実データになります。",
+    occOn:"在室中", occOff:"無人", connLive:"ライブ", connDemo:"デモデータ",
+    acTitle:"エアコン", humidTitle:"湿度コントロール", lightTitle:"照明",
+    target:"目標", current:"現在", brightness:"明るさ出力",
+    sExcellent:"最適", sGood:"良好", sFair:"やや不適", sPoor:"要改善",
+    inRange:"最適範囲内", tooWarm:"目標より高い", tooCold:"目標より低い",
+    tooHumid:"湿度が高い", tooDry:"乾燥気味", tooBright:"明るすぎ", tooDim:"暗すぎ",
+    acCool:"冷房", acHeat:"暖房", acIdle:"停止", humOn:"加湿", humOff:"除湿", humIdle:"停止",
+    ltUp:"明るく調整", ltDown:"暗く調整", ltHold:"維持", standby:"待機中（無人）",
+    present:"在室", absent:"無人",
+    footEmpty:"無人のため、省エネのため制御を待機しています。",
+    footOcc:"集中して作業できる環境に調整済みです。"
+  }
+};
+let LANG = "en";
+const t = k => (I18N[LANG][k] ?? k);
+
+/* ---------- state ---------- */
+const COLORS = { temp:"#E0620C", humid:"#1E94C0", light:"#C39406", focus:"#6A5AD0" };
+let cur = { temp:23.6, humid:43, light:295, present:true };
+let history = [];   // [{ts, temp, humid, light, present, focus}]
+let charts = {};
+let connection = "demo";
+
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function pct(v,[lo,hi]){ return clamp((v-lo)/(hi-lo)*100, 0, 100); }
+
+/* sub-score: 100 inside band, falls off linearly outside */
+function subScore(v,[lo,hi],fall){
+  if(v>=lo && v<=hi) return 100;
+  const d = v<lo ? lo-v : v-hi;
+  return clamp(100 - (d/fall)*100, 0, 100);
+}
+function focusOf(r){
+  const s = CONFIG.weight.temp*subScore(r.temp,CONFIG.band.temp,CONFIG.falloff.temp)
+          + CONFIG.weight.humid*subScore(r.humid,CONFIG.band.humid,CONFIG.falloff.humid)
+          + CONFIG.weight.light*subScore(r.light,CONFIG.band.light,CONFIG.falloff.light);
+  return Math.round(s);
+}
+
+/* decide actuator states (rule-based fallback mirroring the AI policy) */
+function actuators(r){
+  const T=CONFIG.targets;
+  let ac="acIdle", hum="humIdle", lt="ltHold";
+  if(r.temp > T.temp+0.4) ac="acCool"; else if(r.temp < T.temp-0.4) ac="acHeat";
+  if(r.humid > CONFIG.band.humid[1]) hum="humOff"; else if(r.humid < CONFIG.band.humid[0]) hum="humOn";
+  if(r.light < CONFIG.band.light[0]) lt="ltUp"; else if(r.light > CONFIG.band.light[1]) lt="ltDown";
+  // brightness output % needed to approach target lux (simple model)
+  const bright = clamp(Math.round((T.light / Math.max(r.light,60)) * 55), 5, 100);
+  return { ac, hum, lt, bright, setT:T.temp, setH:T.humid, setL:T.light };
+}
+
+/* AI assessment text (bilingual). On a live server this can come from Gemini/Groq/etc. */
+function aiText(r,a){
+  if(!r.present){
+    return {
+      en:"No occupancy detected. The system is holding in eco standby and will resume automatic tuning the moment someone enters.",
+      ja:"在室を検知していません。省エネのため待機し、人が入室した瞬間に自動調整を再開します。",
+      actEn:["Paused HVAC and lighting to conserve energy","Watching PIR sensor for motion"],
+      actJa:["省エネのため空調・照明を一時停止","人感センサーで動きを監視中"]
+    };
+  }
+  const dT=+(r.temp-CONFIG.targets.temp).toFixed(1);
+  const en=[], ja=[], actEn=[], actJa=[];
+  if(a.ac==="acCool"){ en.push(`Temperature is ${Math.abs(dT)}\u00B0C above the focus target, so cooling is engaged toward ${CONFIG.targets.temp}\u00B0C.`); ja.push(`室温が目標より${Math.abs(dT)}\u00B0C高いため、${CONFIG.targets.temp}\u00B0Cを目標に冷房を作動させています。`); actEn.push(`Air conditioner set to cool toward ${CONFIG.targets.temp}\u00B0C`); actJa.push(`エアコンを${CONFIG.targets.temp}\u00B0C目標で冷房に設定`); }
+  else if(a.ac==="acHeat"){ en.push(`Temperature is ${Math.abs(dT)}\u00B0C below the focus target, so heating is engaged toward ${CONFIG.targets.temp}\u00B0C.`); ja.push(`室温が目標より${Math.abs(dT)}\u00B0C低いため、${CONFIG.targets.temp}\u00B0Cを目標に暖房を作動させています。`); actEn.push(`Air conditioner set to heat toward ${CONFIG.targets.temp}\u00B0C`); actJa.push(`エアコンを${CONFIG.targets.temp}\u00B0C目標で暖房に設定`); }
+  else { en.push(`Temperature sits in the ${CONFIG.band.temp[0]}\u2013${CONFIG.band.temp[1]}\u00B0C focus band; HVAC is holding.`); ja.push(`室温は${CONFIG.band.temp[0]}\u2013${CONFIG.band.temp[1]}\u00B0Cの最適範囲内のため、空調は維持しています。`); actEn.push("HVAC holding — temperature in range"); actJa.push("空調は維持（温度は範囲内）"); }
+
+  if(a.hum==="humOn"){ en.push(`Air is dry at ${Math.round(r.humid)}%, so the humidifier is raising it toward ${CONFIG.targets.humid}%.`); ja.push(`湿度が${Math.round(r.humid)}%と低いため、加湿器で${CONFIG.targets.humid}%へ引き上げています。`); actEn.push(`Humidifier on \u2192 target ${CONFIG.targets.humid}%`); actJa.push(`加湿器をオン（目標${CONFIG.targets.humid}%）`); }
+  else if(a.hum==="humOff"){ en.push(`Humidity is high at ${Math.round(r.humid)}%, so the dehumidifier is lowering it toward ${CONFIG.targets.humid}%.`); ja.push(`湿度が${Math.round(r.humid)}%と高いため、除湿器で${CONFIG.targets.humid}%へ下げています。`); actEn.push(`Dehumidifier on \u2192 target ${CONFIG.targets.humid}%`); actJa.push(`除湿器をオン（目標${CONFIG.targets.humid}%）`); }
+  else { actEn.push("Humidity in comfort range \u2014 no action"); actJa.push("湿度は快適範囲（操作なし）"); }
+
+  if(a.lt==="ltUp"){ en.push(`At ${Math.round(r.light)} lx the room is dim, so lighting is brightening to about ${a.bright}% to reach ${CONFIG.targets.light} lx.`); ja.push(`${Math.round(r.light)} lxと暗いため、${CONFIG.targets.light} lxを目標に照明を約${a.bright}%まで明るくしています。`); actEn.push(`Lighting raised to ~${a.bright}%`); actJa.push(`照明を約${a.bright}%に上げる`); }
+  else if(a.lt==="ltDown"){ en.push(`At ${Math.round(r.light)} lx it is brighter than needed, so lighting is easing down to about ${a.bright}%.`); ja.push(`${Math.round(r.light)} lxと明るすぎるため、照明を約${a.bright}%まで下げています。`); actEn.push(`Lighting eased to ~${a.bright}%`); actJa.push(`照明を約${a.bright}%に下げる`); }
+  else { actEn.push("Lighting holding \u2014 brightness on target"); actJa.push("照明は維持（明るさは適正）"); }
+
+  return { en:en.join(" "), ja:ja.join(" "), actEn, actJa };
+}
+
+/* ---------- demo data ---------- */
+function stepDemo(){
+  // gentle random walk, pulled loosely toward targets so controls visibly respond
+  const pull=(v,target,k,noise)=> v + (target-v)*k + (Math.random()-0.5)*noise;
+  cur.temp  = +clamp(pull(cur.temp, CONFIG.targets.temp, 0.06, 0.5), 17, 29).toFixed(1);
+  cur.humid =  Math.round(clamp(pull(cur.humid, CONFIG.targets.humid, 0.05, 3), 25, 75));
+  cur.light =  Math.round(clamp(pull(cur.light, CONFIG.targets.light, 0.07, 60), 80, 760));
+  if(Math.random()<0.05) cur.present = !cur.present;   // occasional empty room
+  pushReading();
+}
+function pushReading(){
+  const r={ ts:new Date(), temp:cur.temp, humid:cur.humid, light:cur.light, present:cur.present };
+  r.focus = r.present ? focusOf(r) : focusOf(r);
+  history.push(r);
+  if(history.length>24) history.shift();
+}
+function seedHistory(){
+  history=[];
+  let tmp={...cur};
+  const now=Date.now();
+  for(let i=23;i>=0;i--){
+    const j={ temp:+clamp(tmp.temp+(Math.random()-0.5)*1.4,17,29).toFixed(1),
+              humid:Math.round(clamp(tmp.humid+(Math.random()-0.5)*8,25,75)),
+              light:Math.round(clamp(tmp.light+(Math.random()-0.5)*120,80,760)),
+              present:true };
+    j.ts=new Date(now-i*CONFIG.REFRESH_MS*2.5);
+    j.focus=focusOf(j);
+    history.push(j);
+    tmp=j;
+  }
+  cur={ temp:history[history.length-1].temp, humid:history[history.length-1].humid,
+        light:history[history.length-1].light, present:true };
+}
+
+/* ---------- live fetch (optional) ---------- */
+async function fetchLive(){
+  if(!CONFIG.API_BASE && location.protocol === "file:") return null;
+  try{
+    const apiBase = CONFIG.API_BASE ? CONFIG.API_BASE.replace(/\/$/,"") : "";
+    const res=await fetch(apiBase+CONFIG.API_STATE_PATH,{cache:"no-store"});
+    if(!res.ok) throw new Error(res.status);
+    return await res.json();
+  }catch(e){ return null; }
+}
+
+function firstNumber(o, keys, fallback=null){
+  for(const k of keys){
+    if(o && o[k] !== undefined && o[k] !== null && !Number.isNaN(Number(o[k]))) return Number(o[k]);
+  }
+  return fallback;
+}
+
+function firstBool(o, keys, fallback=false){
+  for(const k of keys){
+    if(!o || o[k] === undefined || o[k] === null) continue;
+    if(typeof o[k] === "boolean") return o[k];
+    if(typeof o[k] === "number") return o[k] !== 0;
+    if(typeof o[k] === "string") return ["true","1","yes","on","detected","occupied"].includes(o[k].toLowerCase());
+  }
+  return fallback;
+}
+
+function lightRawToLux(raw){
+  const c = CONFIG.lightRawToLux;
+  const pctRaw = clamp((raw-c.rawDark)/(c.rawBright-c.rawDark),0,1);
+  return Math.round(c.luxDark + pctRaw*(c.luxBright-c.luxDark));
+}
+
+function normalizeReading(d){
+  const src = d.reading || d.latest || d.sensor || d;
+  const temp = firstNumber(src, ["temperature","temp","temperature_c","temperatureC"]);
+  const humid = firstNumber(src, ["humidity","humid","relative_humidity","humidity_percent"]);
+  const rawLight = firstNumber(src, ["light_raw","lightRaw","analog_light","light_adc"]);
+  const light = firstNumber(src, ["light","lux","light_lux"], rawLight !== null ? lightRawToLux(rawLight) : null);
+  const present = firstBool(src, ["occupied","occupancy","motion","motion_detected","pir"], false);
+  const tsValue = src.ts || src.timestamp || src.time || d.ts || d.timestamp;
+
+  return {
+    ts: tsValue ? new Date(tsValue) : new Date(),
+    temp: temp ?? cur.temp,
+    humid: humid ?? cur.humid,
+    light: light ?? cur.light,
+    rawLight,
+    ledBrightness: firstNumber(src, ["led_brightness","ledBrightness","brightness"], null),
+    present
+  };
+}
+
+function applyLive(d){
+  // Works with {temperature,humidity,light,occupied}, Arduino-style JSON, or {latest:{...},history:[...]}.
+  const latest = normalizeReading(d);
+  cur={ temp:latest.temp, humid:latest.humid, light:latest.light, present:latest.present };
+
+  if(Array.isArray(d.history)){
+    history=d.history.slice(-24).map(h=>{
+      const n = normalizeReading(h);
+      const r={ ts:n.ts, temp:n.temp, humid:n.humid, light:n.light, present:n.present };
+      r.focus=focusOf(r); return r;
+    });
+  }
+
+  const r={ ts:latest.ts, temp:latest.temp, humid:latest.humid, light:latest.light, present:latest.present };
+  r.focus = firstNumber(d, ["focus_score","focus","focusReadiness"], focusOf(r));
+  history.push(r);
+  if(history.length>24) history.shift();
+
+  window.__liveAI = d.ai || d.assessment || null;
+}
+
+/* ---------- helpers ---------- */
+const HHMMSS = d => d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const HHMM   = d => d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+function statusFor(metric,v){
+  const [lo,hi]=CONFIG.band[metric];
+  if(v>=lo&&v<=hi) return {key:"inRange",tone:"ok"};
+  if(metric==="temp")  return v<lo?{key:"tooCold",tone:"cool"}:{key:"tooWarm",tone:"warm"};
+  if(metric==="humid") return v<lo?{key:"tooDry",tone:"warm"}:{key:"tooHumid",tone:"cool"};
+  return v<lo?{key:"tooDim",tone:"cool"}:{key:"tooBright",tone:"warm"};
+}
+const toneBg = { ok:"var(--ok-bg)", warm:"var(--warm-bg)", cool:"var(--cool-bg)", alert:"var(--alert-bg)" };
+const toneFg = { ok:"#0a704e", warm:"#8a5208", cool:"#1d4fa0", alert:"#9e2a24" };
+
+/* ---------- render ---------- */
+function render(){
+  const last=history[history.length-1];
+  const r={ temp:last.temp, humid:last.humid, light:last.light, present:last.present };
+  const a=actuators(r);
+  const score=Number.isFinite(last.focus) ? last.focus : focusOf(r);
+
+  // topbar
+  document.getElementById("updTime").textContent=HHMMSS(last.ts);
+  const occOn=r.present;
+  const occB=document.getElementById("occBadge");
+  occB.className="occ "+(occOn?"on":"off");
+  document.getElementById("occText").textContent=occOn?t("occOn"):t("occOff");
+  const connPill=document.getElementById("connPill");
+  connPill.className="pill "+(connection==="live"?"live":"demo");
+  connPill.querySelector(".dot").style.background=connection==="live"?"#0E9F6E":"#DD8312";
+  document.getElementById("connText").textContent=connection==="live"?t("connLive"):t("connDemo");
+
+  // score ring
+  const arc=document.getElementById("scoreArc");
+  arc.style.strokeDashoffset = 452-(452*score/100);
+  let vk,vc;
+  if(score>=85){vk="sExcellent";vc="ok";} else if(score>=70){vk="sGood";vc="ok";}
+  else if(score>=55){vk="sFair";vc="warm";} else {vk="sPoor";vc="alert";}
+  arc.style.stroke = vc==="ok"?"var(--ok)":vc==="warm"?"var(--warm)":"var(--alert)";
+  document.getElementById("scoreNum").textContent=score;
+  const vd=document.getElementById("scoreVerdict");
+  vd.textContent=t(vk); vd.style.background=toneBg[vc]; vd.style.color=toneFg[vc];
+  document.getElementById("scoreFoot").textContent = r.present?t("footOcc"):t("footEmpty");
+
+  // band tracks
+  renderBands(r);
+
+  // controls
+  renderControls(r,a);
+
+  // ai
+  renderAI(r,a);
+
+  // table
+  renderLog();
+
+  updateCharts();
+}
+
+function bandRow(metric,icon,accent,v,unit){
+  const dr=CONFIG.display[metric], bd=CONFIG.band[metric];
+  const st=statusFor(metric,v);
+  const markLeft=pct(v,dr);
+  const optL=pct(bd[0],dr), optW=pct(bd[1],dr)-pct(bd[0],dr);
+  const markColor=st.tone==="ok"?accent:(st.tone==="warm"?"var(--warm)":"var(--cool)");
+  const valTxt = metric==="temp"? v.toFixed(1) : Math.round(v);
+  return `<div class="band">
+    <div class="band-top">
+      <span class="band-ico" style="background:${accent}1f;color:${accent}">${icon}</span>
+      <span class="band-name">${t(metric==="temp"?"temperature":metric==="humid"?"humidity":"light")}</span>
+      <span class="band-val">${valTxt}<small>${unit}</small></span>
+      <span class="band-status" style="background:${toneBg[st.tone]};color:${toneFg[st.tone]}">${t(st.key)}</span>
+    </div>
+    <div class="track">
+      <div class="track-opt" style="left:${optL}%;width:${optW}%"></div>
+      <div class="track-marker" style="left:${markLeft}%;background:${markColor}"></div>
+    </div>
+    <div class="track-scale"><span>${dr[0]}${unit}</span><span>${dr[1]}${unit}</span></div>
+  </div>`;
+}
+function renderBands(r){
+  const ico={
+    temp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0z"/></svg>',
+    humid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7s6 6.3 6 10.3a6 6 0 0 1-12 0c0-4 6-10.3 6-10.3z"/></svg>',
+    light:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></svg>'
+  };
+  document.getElementById("bands").innerHTML =
+    bandRow("temp",ico.temp,"var(--temp)",r.temp,"\u00B0C")
+   +bandRow("humid",ico.humid,"var(--humid)",r.humid,"%")
+   +bandRow("light",ico.light,"var(--light)",r.light,"lx");
+}
+
+function ctrlCard(opts){
+  const stTone = opts.active? opts.tone : "off";
+  const stBg = opts.active? toneBg[opts.tone] : "var(--inset)";
+  const stFg = opts.active? toneFg[opts.tone] : "var(--ink-3)";
+  return `<div class="card ctrl">
+    <div class="ctrl-head">
+      <span class="ctrl-ico" style="background:${opts.accent}1f;color:${opts.accent}">${opts.icon}</span>
+      <span class="ctrl-title">${opts.title}</span>
+      <span class="ctrl-state" style="background:${stBg};color:${stFg}">${opts.state}</span>
+    </div>
+    <div class="ctrl-body">
+      <div class="ctrl-read"><span class="k">${t("current")}</span><span class="v">${opts.curV}<small>${opts.unit}</small></span></div>
+      <span class="ctrl-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <div class="ctrl-read"><span class="k">${t("target")}</span><span class="v" style="color:${opts.accent}">${opts.tgtV}<small>${opts.unit}</small></span></div>
+    </div>
+    <div class="ctrl-bar-wrap">
+      <div class="ctrl-bar-label"><span>${opts.barLabel}</span><b>${opts.barTxt}</b></div>
+      <div class="ctrl-bar"><div class="ctrl-bar-fill" style="width:${opts.barPct}%;background:${opts.barColor}"></div></div>
+    </div>
+  </div>`;
+}
+function renderControls(r,a){
+  const standby=!r.present;
+  // AC
+  const acTone = a.ac==="acCool"?"cool":a.ac==="acHeat"?"warm":"ok";
+  const acState = standby? t("standby") : t(a.ac);
+  const acBarPct = clamp((r.temp-CONFIG.display.temp[0])/(CONFIG.display.temp[1]-CONFIG.display.temp[0])*100,0,100);
+  const ac=ctrlCard({ accent:"var(--temp)", title:t("acTitle"),
+    icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="9" rx="2"/><path d="M6 17v1M10 17v2M14 17v1M18 17v2"/></svg>',
+    active:!standby && a.ac!=="acIdle", tone:acTone, state:acState,
+    curV:r.temp.toFixed(1), tgtV:CONFIG.targets.temp, unit:"\u00B0C",
+    barLabel:t("temperature"), barTxt:r.temp.toFixed(1)+"\u00B0C", barPct:acBarPct,
+    barColor: acTone==="cool"?"var(--cool)":acTone==="warm"?"var(--warm)":"var(--ok)" });
+  // Humidity
+  const hTone = a.hum==="humOn"?"warm":a.hum==="humOff"?"cool":"ok";
+  const hState = standby? t("standby") : t(a.hum);
+  const hBarPct = clamp((r.humid-CONFIG.display.humid[0])/(CONFIG.display.humid[1]-CONFIG.display.humid[0])*100,0,100);
+  const hum=ctrlCard({ accent:"var(--humid)", title:t("humidTitle"),
+    icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7s6 6.3 6 10.3a6 6 0 0 1-12 0c0-4 6-10.3 6-10.3z"/></svg>',
+    active:!standby && a.hum!=="humIdle", tone:hTone, state:hState,
+    curV:Math.round(r.humid), tgtV:CONFIG.targets.humid, unit:"%",
+    barLabel:t("humidity"), barTxt:Math.round(r.humid)+"%", barPct:hBarPct,
+    barColor: hTone==="warm"?"var(--warm)":hTone==="cool"?"var(--cool)":"var(--ok)" });
+  // Lighting
+  const lTone = (a.lt==="ltUp"||a.lt==="ltDown")?"warm":"ok";
+  const lState = standby? t("standby") : t(a.lt);
+  const lb = standby?0:a.bright;
+  const lt=ctrlCard({ accent:"var(--light)", title:t("lightTitle"),
+    icon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>',
+    active:!standby, tone:lTone, state:lState,
+    curV:Math.round(r.light), tgtV:CONFIG.targets.light, unit:"lx",
+    barLabel:t("brightness"), barTxt:lb+"%", barPct:lb, barColor:"var(--light)" });
+  document.getElementById("controls").innerHTML = ac+hum+lt;
+}
+
+function renderAI(r,a){
+  let txt;
+  if(window.__liveAI){
+    const L=window.__liveAI;
+    txt={ en:L.summary_en||L.assessment_en||L.summary||L.assessment||"",
+          ja:L.summary_ja||L.assessment_ja||L.summary||L.assessment||"",
+          actEn:L.actions_en||L.actions||[],
+          actJa:L.actions_ja||L.actions||[] };
+    document.getElementById("aiModel").textContent = L.model||CONFIG.AI_MODEL;
+  } else {
+    txt=aiText(r,a);
+    document.getElementById("aiModel").textContent = CONFIG.AI_MODEL;
+  }
+  document.getElementById("aiSummary").textContent = LANG==="ja"?txt.ja:txt.en;
+  const acts = LANG==="ja"?txt.actJa:txt.actEn;
+  document.getElementById("aiActions").innerHTML = acts.map(x=>
+    `<li><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span><span>${esc(x)}</span></li>`
+  ).join("");
+}
+
+function renderLog(){
+  const rows=[...history].slice(-9).reverse();
+  document.getElementById("logBody").innerHTML = rows.map(r=>{
+    const occClass=r.present?"on":"off";
+    const occTxt=r.present?t("present"):t("absent");
+    return `<tr>
+      <td>${HHMM(r.ts)}</td>
+      <td>${r.temp.toFixed(1)}\u00B0</td>
+      <td>${Math.round(r.humid)}%</td>
+      <td>${Math.round(r.light)}</td>
+      <td><span class="tag ${occClass}">${occTxt}</span></td>
+      <td>${r.focus}</td>
+    </tr>`;
+  }).join("");
+}
+
+/* ---------- charts ---------- */
+function baseOpts(){
+  return {
+    responsive:true, maintainAspectRatio:false,
+    interaction:{mode:"index",intersect:false},
+    plugins:{ legend:{display:false},
+      tooltip:{ backgroundColor:"#15202E", padding:10, cornerRadius:8, titleFont:{family:"JetBrains Mono",size:11}, bodyFont:{family:"Noto Sans JP",size:12} } },
+    scales:{ x:{ grid:{display:false}, ticks:{ color:"#8A98A8", font:{family:"JetBrains Mono",size:10}, maxRotation:0, autoSkip:true, maxTicksLimit:7 } } },
+    animation:{duration:500}
+  };
+}
+function setupCharts(){
+  const labels=history.map(h=>HHMM(h.ts));
+  const o1=baseOpts();
+  o1.scales.y={ position:"left", grid:{color:"#EEF3F6"}, ticks:{color:COLORS.temp,font:{family:"JetBrains Mono",size:10},callback:v=>v+"\u00B0"} };
+  o1.scales.y1={ position:"right", grid:{drawOnChartArea:false}, ticks:{color:COLORS.humid,font:{family:"JetBrains Mono",size:10},callback:v=>v+"%"} };
+  charts.th=new Chart(document.getElementById("thChart"),{ type:"line",
+    data:{ labels, datasets:[
+      { label:t("temperature"), data:history.map(h=>h.temp), yAxisID:"y", borderColor:COLORS.temp, backgroundColor:COLORS.temp+"18", borderWidth:2.2, tension:.35, pointRadius:0, pointHoverRadius:4, fill:true },
+      { label:t("humidity"), data:history.map(h=>h.humid), yAxisID:"y1", borderColor:COLORS.humid, backgroundColor:"transparent", borderWidth:2.2, tension:.35, pointRadius:0, pointHoverRadius:4, borderDash:[5,3] }
+    ]}, options:o1 });
+
+  const o2=baseOpts();
+  o2.scales.y={ grid:{color:"#EEF3F6"}, ticks:{color:"#8A98A8",font:{family:"JetBrains Mono",size:10},callback:v=>v+" lx"}, suggestedMin:0, suggestedMax:700 };
+  charts.light=new Chart(document.getElementById("lightChart"),{ type:"line",
+    data:{ labels, datasets:[{ label:t("light"), data:history.map(h=>h.light), borderColor:COLORS.light, backgroundColor:COLORS.light+"22", borderWidth:2.2, tension:.35, pointRadius:0, pointHoverRadius:4, fill:true }]},
+    options:o2 });
+
+  const o3=baseOpts();
+  o3.scales.y={ min:0, max:100, grid:{color:"#EEF3F6"}, ticks:{color:"#8A98A8",font:{family:"JetBrains Mono",size:10},stepSize:25} };
+  charts.focus=new Chart(document.getElementById("focusChart"),{ type:"line",
+    data:{ labels, datasets:[{ label:t("focusTrend"), data:history.map(h=>h.focus), borderColor:COLORS.focus, backgroundColor:COLORS.focus+"1f", borderWidth:2.4, tension:.35, pointRadius:0, pointHoverRadius:4, fill:true }]},
+    options:o3 });
+}
+function updateCharts(){
+  if(!charts.th) return;
+  const labels=history.map(h=>HHMM(h.ts));
+  charts.th.data.labels=labels;
+  charts.th.data.datasets[0].data=history.map(h=>h.temp);
+  charts.th.data.datasets[0].label=t("temperature");
+  charts.th.data.datasets[1].data=history.map(h=>h.humid);
+  charts.th.data.datasets[1].label=t("humidity");
+  charts.th.update();
+  charts.light.data.labels=labels;
+  charts.light.data.datasets[0].data=history.map(h=>h.light);
+  charts.light.data.datasets[0].label=t("light");
+  charts.light.update();
+  charts.focus.data.labels=labels;
+  charts.focus.data.datasets[0].data=history.map(h=>h.focus);
+  charts.focus.data.datasets[0].label=t("focusTrend");
+  charts.focus.update();
+}
+
+/* ---------- language ---------- */
+function applyStaticI18n(){
+  document.documentElement.lang=LANG;
+  document.querySelectorAll("[data-i]").forEach(el=>{ el.textContent=t(el.getAttribute("data-i")); });
+  document.getElementById("langEn").classList.toggle("active",LANG==="en");
+  document.getElementById("langJa").classList.toggle("active",LANG==="ja");
+}
+function setLang(l){ LANG=l; applyStaticI18n(); render(); }
+
+/* ---------- loop ---------- */
+async function tick(){
+  const live=await fetchLive();
+  if(live){ connection="live"; applyLive(live); }
+  else { connection="demo"; stepDemo(); }
+  render();
+}
+async function init(){
+  const live=await fetchLive();
+  if(live){ connection="live"; applyLive(live); }
+  else { connection="demo"; seedHistory(); pushReading(); }
+  applyStaticI18n();
+  render();
+  try{ setupCharts(); render(); }
+  catch(e){ console.warn("Charts unavailable:",e); }
+  setInterval(tick, CONFIG.REFRESH_MS);
+}
+init();
+</script>
+</body>
+</html>
